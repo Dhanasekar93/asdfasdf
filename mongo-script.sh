@@ -75,9 +75,9 @@ function trimString() {
 
 # Function to print error messages in red
 print_error() {
-    tput setaf 1 # Set text color to red
+    { [ -t 1 ] && tput setaf 1; } 2>/dev/null || true
     echo "Error: $1"
-    tput sgr0   # Reset text color
+    { [ -t 1 ] && tput sgr0; } 2>/dev/null || true
 }
 
 # Function to prompt for required details
@@ -161,7 +161,7 @@ if ! echo "$output" | jq empty > /dev/null 2>&1; then
 fi
 
 # Check if it's a simple list of strings and handle them without keys
-if [[ "$output" == *"[\""* ]]; then
+if echo "$output" | jq -e 'type == "array" and length > 0 and (.[0] | type == "string")' > /dev/null 2>&1; then
     echo "Detected a list of strings, printing them in table format."
     # Convert JSON array of strings to a table format
     json_array=$(echo "$output" | jq -r '.[]')  # Extract the strings from the JSON array
@@ -192,8 +192,8 @@ else
             (.[0] | keys_unsorted) as $keys |       # Extract headers (keys) from the first object
             ($keys | @tsv),                         # Print headers as tab-separated values (TSV)
             (.[] |                                  
-              [.[$keys[]]] |                         # Iterate over the keys and print values
-              if type == "array" or type == "object" then "Nested" else . end
+              [.[$keys[]] |                          # Iterate over the keys and print values
+                if type == "array" or type == "object" then "Nested" else . end
               ] | @tsv)                             # Format the output as TSV for each row
         ')
     fi
@@ -203,6 +203,6 @@ else
 fi
 
 # Success message
-tput setaf 2 # Set text color to green
+{ [ -t 1 ] && tput setaf 2; } 2>/dev/null || true
 echo "Query executed successfully!"
-tput sgr0   # Reset text color
+{ [ -t 1 ] && tput sgr0; } 2>/dev/null || true
